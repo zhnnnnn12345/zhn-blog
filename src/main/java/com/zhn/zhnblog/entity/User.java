@@ -13,6 +13,9 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * 用户实体类
+ */
 @Entity
 @Table(name = "users")  // 明确指定映射到数据库中的 "users" 表
 @Data                   // 自动生成 getter/setter/toString()/equals()/hashCode()

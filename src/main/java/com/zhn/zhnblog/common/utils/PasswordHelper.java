@@ -4,6 +4,9 @@ import com.zhn.zhnblog.entity.User;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
+/**
+ * 密码工具类
+ */
 public class PasswordHelper {
 
     private static final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();

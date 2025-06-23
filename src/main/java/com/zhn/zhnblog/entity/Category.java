@@ -9,6 +9,9 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
+/**
+ * 分类实体类
+ */
 @Entity
 @Table(name = "categories")
 @Data

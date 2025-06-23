@@ -8,6 +8,9 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
+/**
+ * 评论实体，关联用户和文章
+ */
 @Entity
 @Table(name = "comments")
 @Data

@@ -9,6 +9,9 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * 文章实体类
+ */
 @Entity
 @Table(name = "posts")
 @Data
