@@ -1,6 +1,9 @@
 package com.zhn.zhnblog.service.Impl;
 
 import com.zhn.zhnblog.common.utils.PasswordHelper;
+import com.zhn.zhnblog.dto.request.LoginRequestDto;
+import com.zhn.zhnblog.dto.request.RegisterRequestDto;
+import com.zhn.zhnblog.dto.response.AuthResponseDto;
 import com.zhn.zhnblog.entity.User;
 import com.zhn.zhnblog.repository.wrapper.UserRepository;
 import com.zhn.zhnblog.service.UserService;
@@ -8,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -93,5 +97,49 @@ public class UserServiceImpl implements UserService{
     @Transactional
     public void deleteUserById(Long id) {
         userRepository.deleteById(id);
+    }
+
+    /**
+     * 执行登录，返回认证响应对象。
+     * @param loginRequestDto
+     * @return
+     */
+    @Override
+    public AuthResponseDto executeLogin(LoginRequestDto loginRequestDto) {
+        AuthResponseDto authResponseDto = new AuthResponseDto();
+        // 根据用户名查询用户
+        User user = userRepository.findByUsername(loginRequestDto.getCredential());
+        if (user == null) {
+            return authResponseDto;
+        }
+        if (PasswordHelper.matches(loginRequestDto.getPassword(), user.getPassword())) {
+            authResponseDto.setId(user.getId()) ;
+            authResponseDto.setUsername(user.getUsername());
+            authResponseDto.setPassword(user.getPassword());
+            authResponseDto.setEmail(user.getEmail());
+            authResponseDto.setToken("token");
+            authResponseDto.setExpireTime(LocalDateTime.now().plusHours(1));
+        }
+        return authResponseDto;
+    }
+
+    /**
+     * 执行注册，返回认证响应对象。
+     * @param registerRequestDto
+     * @return
+     */
+    @Override
+    public AuthResponseDto executeRegister(RegisterRequestDto registerRequestDto) {
+        AuthResponseDto authResponseDto = new AuthResponseDto();
+        // 根据用户名查询用户
+        User user = userRepository.findByUsername(registerRequestDto.getUsername());
+        if (user == null) {
+            authResponseDto.setUsername(registerRequestDto.getUsername());
+            authResponseDto.setPassword(registerRequestDto.getPassword());
+            authResponseDto.setEmail(registerRequestDto.getEmail());
+            authResponseDto.setToken("token");
+            authResponseDto.setExpireTime(LocalDateTime.now().plusHours(1));
+        }
+        return authResponseDto;
     }
 }

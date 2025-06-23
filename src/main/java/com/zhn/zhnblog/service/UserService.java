@@ -19,4 +19,6 @@ public interface UserService {
     Long updateUser(User user);
     void deleteUserById(Long id);
 
+    AuthResponseDto executeLogin(LoginRequestDto loginRequestDto);
+    AuthResponseDto executeRegister(RegisterRequestDto registerRequestDto);
 }
