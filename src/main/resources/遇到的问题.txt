@@ -1,0 +1,27 @@
+1.Integer与int的区别，什么情况下使用
+
+2.Repository与mapper的区别
+
+3.R类的创建与响应，如何创建
+
+4.Lombok的使用
+
+5.@Value("${jwt.secret}")这有什么作用
+是 Spring Framework 中的一个注解，用于从配置文件（如 application.properties 或 application.yml）中注入属性值到 Java 字段、构造函数或方法参数中。
+动态注入配置：将配置文件中的属性值（如密钥、URL、开关标志）直接注入到 Spring 管理的 Bean 中。
+避免硬编码：将敏感信息（如 JWT 密钥、数据库密码）从代码中分离，增强安全性和可维护性。
+
+6.Post
+作用：向服务器提交数据（如提交表单、上传文件）。
+特点：
+数据放在请求体（Body）中，而非URL（适合敏感或大量数据）。
+通常用于创建或修改资源（如用户注册、发表评论）。
+
+7.@RequestBody
+作用：将 HTTP 请求体中的 JSON 数据绑定到 Java 对象上。
+特点：
+用于处理 JSON 格式的数据。
+通常与 @PostMapping 或 @PutMapping 等注解一起使用。
+
+8.@Transactional：开启事务管理，确保方法内的数据库操作（如保存用户）要么全部成功，要么全部回滚。
+
