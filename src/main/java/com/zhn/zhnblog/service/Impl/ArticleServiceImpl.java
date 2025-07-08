@@ -1,8 +1,6 @@
 package com.zhn.zhnblog.service.Impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -16,10 +14,9 @@ import com.zhn.zhnblog.entity.User;
 import com.zhn.zhnblog.entity.relation.PostCategory;
 import com.zhn.zhnblog.entity.relation.PostTag;
 import com.zhn.zhnblog.mapper.ArticleMapper;
-import com.zhn.zhnblog.service.ArticleService;
-import com.zhn.zhnblog.service.PostCategoryService;
-import com.zhn.zhnblog.service.PostTagService;
-import com.zhn.zhnblog.service.UserService;
+import com.zhn.zhnblog.mapper.CategoryMapper;
+import com.zhn.zhnblog.mapper.TagMapper;
+import com.zhn.zhnblog.service.*;
 import com.zhn.zhnblog.vo.ArticleVo;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,9 +36,9 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     @Autowired
     private UserService userService;
     @Autowired
-    private CategoryServiceImpl categoryService;
+    private CategoryMapper categoryMapper;
     @Autowired
-    private TagServiceImpl tagService;
+    private TagMapper tagMapper;
 
 
     @Override
@@ -165,14 +162,9 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         }
     }
 
-    /**
-     * 分页查询
-     * @param page
-     * @param keyword
-     * @param categoryId
-     * @return
-     */
+
     @Override
+    @Transactional
     public Result listArticles(Page<Article> page, String keyword, Long categoryId) {
         // 构建查询条件
         QueryWrapper<Article> queryWrapper = new QueryWrapper<>();
@@ -204,31 +196,35 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
 
     private ArticleVo convertToArticleVo(Article article) {
         ArticleVo articleVo = new ArticleVo();
-        // 复制基本属性
-        BeanUtils.copyProperties(article, articleVo);
+        // 处理创建时间
+        articleVo.setCreateTime(article.getCreatedAt());
         // 处理摘要
         articleVo.setSummary(generateSummary(article.getContent()));
+        // 复制基本属性
+        BeanUtils.copyProperties(article, articleVo);
         // 填充作者信息
         User author = userService.getById(article.getUserId());
         if (author != null) {
             articleVo.setAuthorName(author.getUsername());
         }
         // 处理多分类名称
-        if (article.getCategories() != null && !article.getCategories().isEmpty()) {
-            String categoryNames = article.getCategories().stream()
-                    .map(Category::getName)
-                    .collect(Collectors.joining(","));
+        List<Category> categories = categoryMapper.selectByArticleId(article.getId());
+        if (categories!= null &&!categories.isEmpty()) {
+            String categoryNames = categories.stream()
+                  .map(Category::getName)
+                  .collect(Collectors.joining(","));
             articleVo.setCategoryNames(categoryNames);
         } else {
-            articleVo.setCategoryNames("未分类");
+            articleVo.setCategoryNames("无分类");
         }
 
         // 处理多标签名称
-        if (article.getTags()!= null &&!article.getTags().isEmpty()) {
-            String tagNames = article.getTags().stream()
-                   .map(Tag::getName)
-                   .collect(Collectors.joining(","));
-            articleVo.setTagNames(tagNames);
+        List<Tag> tags = tagMapper.selectByArticleId(article.getId());
+        if (tags != null && !tags.isEmpty()) {
+            String tagNames = tags.stream()
+                 .map(Tag::getName)
+                 .collect(Collectors.joining(","));
+        articleVo.setTagNames(tagNames);
         } else {
             articleVo.setTagNames("无标签");
         }
