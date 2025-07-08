@@ -1,6 +1,6 @@
 package com.zhn.zhnblog.entity;
 
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -11,25 +11,27 @@ import java.time.LocalDateTime;
 /**
  * 用户会话实体，用于缓存用户会话信息
  */
-@Entity
-@Table(name = "user_sessions")
+@TableName("user_sessions")  // MyBatis-Plus 表名映射
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class UserSession {
 
-    @Id
-    @Column(length = 100)
+    @TableId(type = IdType.INPUT)  // 手动输入ID
+    @TableField("session_id")
     private String sessionId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+    @TableField("user_id")
+    private Long userId;  // 外键字段，直接存储用户ID
 
-    @Column(name = "expires_at", nullable = false)
+    @TableField("expires_at")
     private LocalDateTime expiresAt;
 
-    @Column(columnDefinition = "TEXT")
+    @TableField("data")
     private String data;
+
+    // 非数据库字段：关联的用户对象（手动查询填充）
+    @TableField(exist = false)
+    private User user;
 }

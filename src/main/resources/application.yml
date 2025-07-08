@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: zhnblog
+  datasource:
+    url: jdbc:mysql://localhost:3306/blog?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: root
+    password: "123456"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  data:
+    redis:
+      database: 0
+      host: localhost
+      port: 6379
+      password: ""
+      lettuce:
+        pool:
+          enabled: true
+          size: 8        # ????? max-active
+          max-idle: 8
+          min-idle: 0
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml  # 如果使用XML映射
+  type-aliases-package: com.zhn.zhnblog.entity # 实体类的包路径
+  global-config:
+    db-config:
+      id-type: none # 主键类型  0:"数据库ID自增", 1:"用户输入ID",2:"全局唯一ID (数字类型唯一ID)", 3:"全局唯一ID UUID";
+      logic-delete-field: deleted # 虚拟字段避免警告
+
+  configuration:
+    map-underscore-to-camel-case: true  # 驼峰命名转换
+
+server:
+  port: 8080
+jwt:
+  secret: XH5sQ2r8Lf7zJ9kPd4wEa6vNb3pT0i9u
+  expiration: 86400000  # 24??

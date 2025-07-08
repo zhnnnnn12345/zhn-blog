@@ -1,6 +1,6 @@
 package com.zhn.zhnblog.entity;
 
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -11,34 +11,33 @@ import java.time.LocalDateTime;
 /**
  * 评论实体，关联用户和文章
  */
-@Entity
-@Table(name = "comments")
+@TableName("comments")  // 指定数据库表名
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class Comment {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @TableId(type = IdType.AUTO)  // 主键，自增策略
     private Long id;
 
-    @Column(nullable = false, columnDefinition = "TEXT")
+    @TableField("content")  // 对应数据库字段 content
     private String content;
 
-    @Column(name = "created_at", updatable = false)
+    @TableField(value = "created_at", fill = FieldFill.INSERT)  // 插入时自动填充时间
     private LocalDateTime createdAt;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
+    // 外键字段：存储关联的用户ID和文章ID
+    @TableField("user_id")
+    private Long userId;
+
+    @TableField("post_id")
+    private Long postId;
+
+    // 非数据库字段：关联的用户和文章对象（需手动查询填充）
+    @TableField(exist = false)
     private User user;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "post_id", nullable = false)
-    private Post post;
-
-    @PrePersist
-    protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
-    }
+    @TableField(exist = false)
+    private Article article;
 }

@@ -8,10 +8,10 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class LoginRequestDto {
+public class LoginRequestDTO {
 
     @NotBlank(message = "用户名/密码不能为空")
-    private String credential;
+    private String username;
     @NotBlank(message = "密码不能为空")
     private String password;
 

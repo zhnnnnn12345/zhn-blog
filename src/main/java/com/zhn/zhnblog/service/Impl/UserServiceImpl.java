@@ -1,145 +1,156 @@
 package com.zhn.zhnblog.service.Impl;
 
-import com.zhn.zhnblog.common.utils.PasswordHelper;
-import com.zhn.zhnblog.dto.request.LoginRequestDto;
-import com.zhn.zhnblog.dto.request.RegisterRequestDto;
-import com.zhn.zhnblog.dto.response.AuthResponseDto;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.zhn.zhnblog.common.Result.Result;
+import com.zhn.zhnblog.common.utils.JWTUtils;
+import com.zhn.zhnblog.common.utils.PasswordUtils;
+import com.zhn.zhnblog.dto.request.LoginRequestDTO;
+import com.zhn.zhnblog.dto.request.RegisterRequestDTO;
+import com.zhn.zhnblog.dto.response.AuthResponseDTO;
 import com.zhn.zhnblog.entity.User;
-import com.zhn.zhnblog.repository.wrapper.UserRepository;
+import com.zhn.zhnblog.mapper.UserMapper;
 import com.zhn.zhnblog.service.UserService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import static com.zhn.zhnblog.common.Constant.ResultCode.*;
 
 @Service
-public class UserServiceImpl implements UserService{
+public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
 
     @Autowired
-    private UserRepository userRepository;
-
-    /**
-     *查询所有用户，返回用户列表。
-     * @return
-     */
-    @Override
-    public List<User> findAll() {
-        return userRepository.findAll();
-    }
-
-    /**
-     * 根据用户名查询用户，返回用户对象。
-     * @param username
-     * @return
-     */
-    @Override
-    public User findByUsername(String username) {
-        return userRepository.findByUsername(username);
-    }
-
-    /**
-     * 根据邮箱查询用户，返回用户对象。
-     * @param email
-     * @return
-     */
-    @Override
-    public User findUserByEmail(String email) {
-        return userRepository.findByUsername(email);
-    }
-
-    /**
-     * 根据ID查询用户，返回用户对象。
-     * @param id
-     * @return
-     */
-    @Override
-    public User findUserById(Long id) {
-        return userRepository.findById(id).orElse(null);
-    }
-
-    /**
-     * 保存用户，返回用户对象。
-     * @param user
-     * @return
-     */
-    @Override
-    @Transactional
-    public Long saveUser(User user) {
-        // 将密码进行加密处理
-        PasswordHelper.encryptPassword(user);
-        // 保存用户
-        return userRepository.save(user).getId();
-    }
-
-    /**
-     * 更新用户，返回用户对象。
-     * @param user
-     * @return
-     */
-    @Override
-    @Transactional
-    public Long updateUser(User user) {
-        // 根据用户ID查询用户
-        User oldUser = userRepository.findById(user.getId()).orElse(null);
-        assert oldUser != null;
-        oldUser.setUsername(user.getUsername());
-        return oldUser.getId();
-    }
-
-    /**
-     * 删除用户，返回用户对象。
-     * @param id
-     * @return
-     */
-    @Override
-    @Transactional
-    public void deleteUserById(Long id) {
-        userRepository.deleteById(id);
-    }
+    private StringRedisTemplate redisTemplate;
+    @Autowired
+    private JWTUtils jwtUtils;
+    @Autowired
+    private HttpServletRequest request;
 
     /**
      * 执行登录，返回认证响应对象。
+     *
      * @param loginRequestDto
      * @return
      */
     @Override
-    public AuthResponseDto executeLogin(LoginRequestDto loginRequestDto) {
-        AuthResponseDto authResponseDto = new AuthResponseDto();
-        // 根据用户名查询用户
-        User user = userRepository.findByUsername(loginRequestDto.getCredential());
+    public void executeLogin(LoginRequestDTO loginRequestDto, Result result) {
+        AuthResponseDTO authResponseDto = new AuthResponseDTO();
+        // 根据用户名/邮箱查询用户
+        User user = findUserByAccount(loginRequestDto.getUsername());
         if (user == null) {
-            return authResponseDto;
+            result.setResultCode(USER_NOT_EXIST);
+            return;
         }
-        if (PasswordHelper.matches(loginRequestDto.getPassword(), user.getPassword())) {
-            authResponseDto.setId(user.getId()) ;
-            authResponseDto.setUsername(user.getUsername());
-            authResponseDto.setPassword(user.getPassword());
-            authResponseDto.setEmail(user.getEmail());
-            authResponseDto.setToken("token");
-            authResponseDto.setExpireTime(LocalDateTime.now().plusHours(1));
+        // 校验密码
+        String pwd = loginRequestDto.getPassword();
+        if (PasswordUtils.matches(pwd, user.getPassword())) {
+            authResponseDto.setUsername(user.getUsername());    // 设置用户名
+            authResponseDto.setEmail(user.getEmail());          // 设置邮箱
+            authResponseDto.setToken(jwtUtils.createToken(user.getId().intValue()));    // 设置token
+            authResponseDto.setExpireTime(LocalDateTime.now().plusHours(1));            // 设置过期时间
+            result.setResultCode(SUCCESS);
+            result.setData(authResponseDto);
+        } else {
+            result.setResultCode(USER_NOT_EXIST);
         }
-        return authResponseDto;
     }
 
     /**
      * 执行注册，返回认证响应对象。
+     *
      * @param registerRequestDto
      * @return
      */
     @Override
-    public AuthResponseDto executeRegister(RegisterRequestDto registerRequestDto) {
-        AuthResponseDto authResponseDto = new AuthResponseDto();
-        // 根据用户名查询用户
-        User user = userRepository.findByUsername(registerRequestDto.getUsername());
-        if (user == null) {
-            authResponseDto.setUsername(registerRequestDto.getUsername());
-            authResponseDto.setPassword(registerRequestDto.getPassword());
-            authResponseDto.setEmail(registerRequestDto.getEmail());
-            authResponseDto.setToken("token");
-            authResponseDto.setExpireTime(LocalDateTime.now().plusHours(1));
+    @Transactional
+    public void executeRegister(RegisterRequestDTO registerRequestDto, Result result) {
+        // 1. 校验用户名和邮箱是否已存在
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(User::getUsername, registerRequestDto.getUsername())
+                .or()
+                .eq(User::getEmail, registerRequestDto.getEmail());
+        if (this.count(wrapper) > 0) {
+            result.setResultCode(DUPLICATE_USERNAME);
+            return;
         }
-        return authResponseDto;
+
+        // 2. 构建用户实体并加密密码
+        User user = new User();
+        user.setUsername(registerRequestDto.getUsername());
+        user.setPassword(PasswordUtils.encryptPassword(registerRequestDto.getPassword())); // 密码加密
+        user.setEmail(registerRequestDto.getEmail());
+        user.setCreatedAt(LocalDateTime.now());
+
+        // 3. 保存到数据库
+        this.save(user);
+
+        // 4. 返回响应
+        AuthResponseDTO response = new AuthResponseDTO();
+        response.setUsername(user.getUsername());
+
+        response.setEmail(user.getEmail());
+        response.setExpireTime(LocalDateTime.now().plusHours(1));
+        result.setData(response);
+        result.setResultCode(SUCCESS);
+    }
+
+    /**
+     * 执行登出，返回认证响应对象。
+     *
+     * @param token
+     * @return
+     */
+    @Override
+    public void executeLogout(String token, Result result) {
+        try {
+            if (token == null || token.isEmpty()) {
+                result.setResultCode(TOKEN_NOT_FOUND);
+                result.setMsg("Token未找到");
+                return;
+            }
+
+            // 直接将Token加入黑名单，无需验证有效性
+            // 这里使用JWT的默认过期时间作为黑名单有效期
+            long defaultExpiration = 86400; // 默认24小时，单位秒
+            redisTemplate.opsForValue().set("blacklist:" + token, "revoked", defaultExpiration, TimeUnit.SECONDS);
+
+            // 设置响应结果
+            result.setResultCode(SUCCESS);
+            result.setMsg("登出成功，Token已加入黑名单");
+        } catch (Exception e) {
+            // 处理异常情况
+            result.setResultCode(LOGOUT_FAILED);
+            result.setMsg("登出失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 根据账号查找用户（支持用户名或邮箱）
+     */
+    public User findUserByAccount(String account) {
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(User::getUsername, account)
+                .or()
+                .eq(User::getEmail, account);
+        return this.getOne(wrapper);
+    }
+
+    @Override
+    public Long getCurrentUserId() {
+        try{
+            // 获取token
+            String token = jwtUtils.getTokenFromHeader(request) ;
+            // 获取用户Id
+            Long userid = jwtUtils.getUserIdFromToken(token);
+            return userid;
+        }catch (Exception e){
+            return null;
+        }
     }
 }

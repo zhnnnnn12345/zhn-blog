@@ -1,16 +1,12 @@
 package com.zhn.zhnblog.controller;
 
-import com.zhn.zhnblog.common.Constant.ResultCode;
-import com.zhn.zhnblog.common.Result.R;
-import com.zhn.zhnblog.dto.request.LoginRequestDto;
-import com.zhn.zhnblog.dto.request.RegisterRequestDto;
-import com.zhn.zhnblog.dto.response.AuthResponseDto;
+import com.zhn.zhnblog.common.Result.Result;
+import com.zhn.zhnblog.dto.request.LoginRequestDTO;
+import com.zhn.zhnblog.dto.request.RegisterRequestDTO;
 import com.zhn.zhnblog.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/auth")
@@ -25,16 +21,10 @@ public class AuthController {
      * @return
      */
     @PostMapping("/login")
-    public R login(@RequestBody LoginRequestDto loginRequestDto) {
-        R r = new R();
-        AuthResponseDto authResponseDto = userService.executeLogin(loginRequestDto);
-        if (authResponseDto == null) {
-            r.setResultCode(ResultCode.USER_NOT_EXIST);
-        }else {
-            r.setResultCode(ResultCode.SUCCESS);
-            r.setData(authResponseDto);
-        }
-        return r;
+    public Result login(@RequestBody LoginRequestDTO loginRequestDto) {
+        Result result = new Result();
+        userService.executeLogin(loginRequestDto, result);
+        return result;
     }
 
     /**
@@ -42,17 +32,18 @@ public class AuthController {
      * @param registerRequestDto
      * @return
      */
-    @PostMapping("/register")
-    public R register(@RequestBody RegisterRequestDto registerRequestDto) {
-        R r = new R();
-        AuthResponseDto authResponseDto = userService.executeRegister(registerRequestDto);
-        if (authResponseDto == null) {
-            r.setResultCode(ResultCode.USER_NOT_EXIST);
-        }else {
-            r.setResultCode(ResultCode.SUCCESS);
-            r.setData(authResponseDto);
-        }
-        return r;
+    @PostMapping(path = "/register", produces = MediaType.APPLICATION_JSON_VALUE)
+    public Result register(@RequestBody RegisterRequestDTO registerRequestDto) {
+        Result result = new Result();
+        userService.executeRegister(registerRequestDto, result);
+        return result;
+    }
+
+    @PostMapping("/logout")
+    public Result logout(@RequestHeader("Authorization") String token) {
+        Result result = new Result();
+        userService.executeLogout(token, result);
+        return result;
     }
 
 }

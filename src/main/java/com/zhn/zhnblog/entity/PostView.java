@@ -1,6 +1,6 @@
 package com.zhn.zhnblog.entity;
 
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -11,29 +11,23 @@ import java.time.LocalDateTime;
 /**
  * 文章浏览量实体类
  */
-@Entity
-@Table(name = "post_views")
+@TableName("post_views")
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class PostView {
 
-    @Id
-    @OneToOne
-    @MapsId
-    @JoinColumn(name = "post_id")
-    private Post post;
+    @TableId(value = "post_id", type = IdType.INPUT)  // 使用Post的ID作为主键
+    private Long postId;
 
-    @Column(name = "view_count", nullable = false)
+    @TableField("view_count")
     private Long viewCount;
 
-    @Column(name = "last_updated", nullable = false)
+    @TableField("last_updated")
     private LocalDateTime lastUpdated;
 
-    @PrePersist
-    protected void onCreate() {
-        this.viewCount = 0L;
-        this.lastUpdated = LocalDateTime.now();
-    }
+    // 非数据库字段：关联的文章对象（需手动查询填充）
+    @TableField(exist = false)
+    private Article article;
 }

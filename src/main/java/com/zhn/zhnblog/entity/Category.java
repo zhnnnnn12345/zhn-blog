@@ -1,7 +1,6 @@
 package com.zhn.zhnblog.entity;
 
-
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -12,23 +11,23 @@ import java.util.List;
 /**
  * 分类实体类
  */
-@Entity
-@Table(name = "categories")
+@TableName("categories")  // MyBatis-Plus 表名映射
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class Category {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @TableId(type = IdType.AUTO)  // 主键自增
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    @TableField("name")  // 字段映射
     private String name;
 
+    @TableField("description")
     private String description;
 
-    @ManyToMany(mappedBy = "categories")
-    private List<Post> posts;
+    // 非数据库字段：关联的文章列表（需手动查询）
+    @TableField(exist = false)
+    private List<Article> articles;
 }

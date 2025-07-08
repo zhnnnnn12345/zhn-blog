@@ -1,24 +1,19 @@
 package com.zhn.zhnblog.service;
 
-import com.zhn.zhnblog.dto.request.LoginRequestDto;
-import com.zhn.zhnblog.dto.request.RegisterRequestDto;
-import com.zhn.zhnblog.dto.response.AuthResponseDto;
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.zhn.zhnblog.common.Result.Result;
+import com.zhn.zhnblog.dto.request.LoginRequestDTO;
+import com.zhn.zhnblog.dto.request.RegisterRequestDTO;
 import com.zhn.zhnblog.entity.User;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
-
 @Service
-public interface UserService {
+public interface UserService extends IService<User> {
 
-    List<User> findAll();
-    User findByUsername(String username);
-    User findUserByEmail(String email);
-    User findUserById(Long id);
-    Long saveUser(User user);
-    Long updateUser(User user);
-    void deleteUserById(Long id);
+    User findUserByAccount(String account);
+    Long getCurrentUserId();
 
-    AuthResponseDto executeLogin(LoginRequestDto loginRequestDto);
-    AuthResponseDto executeRegister(RegisterRequestDto registerRequestDto);
+    void executeLogin(LoginRequestDTO loginRequestDto, Result result);
+    void executeRegister(RegisterRequestDTO registerRequestDto, Result result);
+    void executeLogout(String token, Result result);
 }

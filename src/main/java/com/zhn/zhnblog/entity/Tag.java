@@ -1,6 +1,6 @@
 package com.zhn.zhnblog.entity;
 
-import jakarta.persistence.*;
+import com.baomidou.mybatisplus.annotation.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -9,23 +9,22 @@ import lombok.NoArgsConstructor;
 import java.util.List;
 
 /**
- * 标签实体，与文章多对多关联
+ * 标签实体
  */
-@Entity
-@Table(name = "tags")
+@TableName("tags")
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class Tag {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @TableId(type = IdType.AUTO)
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    @TableField("name")
     private String name;
 
-    @ManyToMany(mappedBy = "tags")
-    private List<Post> posts;
+    // 非数据库字段：关联的文章列表（需手动查询）
+    @TableField(exist = false)
+    private List<Article> articles;
 }

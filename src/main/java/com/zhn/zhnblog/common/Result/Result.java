@@ -1,12 +1,11 @@
 package com.zhn.zhnblog.common.Result;
 
 import com.zhn.zhnblog.common.Constant.ResultCode;
-import com.zhn.zhnblog.entity.User;
 
 import java.io.Serializable;
 
 
-public class R extends User implements Serializable {
+public class Result implements Serializable {
     /**
      * 状态码(业务自定义或使用HTTP状态码)
      */
@@ -20,9 +19,9 @@ public class R extends User implements Serializable {
      */
     private Object data;
 
-    public R() {}
+    public Result() {}
 
-    public R(Integer code, String msg) {
+    public Result(Integer code, String msg) {
         this.code = code;
         this.msg = msg;
     }
@@ -31,10 +30,10 @@ public class R extends User implements Serializable {
      * 返回一个成功的响应（无数据）
      * @return
      */
-    public static R success() {
-        R r = new R();
-        r.setResultCode(ResultCode.SUCCESS);
-        return r;
+    public static Result success() {
+        Result result = new Result();
+        result.setResultCode(ResultCode.SUCCESS);
+        return result;
     }
 
     /**
@@ -42,11 +41,11 @@ public class R extends User implements Serializable {
      * @param data
      * @return
      */
-    public static R success(Object data) {
-        R r = new R();
-        r.setResultCode(ResultCode.SUCCESS);
-        r.setData(data);
-        return r;
+    public static Result success(Object data) {
+        Result result = new Result();
+        result.setResultCode(ResultCode.SUCCESS);
+        result.setData(data);
+        return result;
     }
 
     /**
@@ -54,10 +53,10 @@ public class R extends User implements Serializable {
      * @param resultCode
      * @return
      */
-    public static R error(ResultCode resultCode) {
-        R r = new R();
-        r.setResultCode(resultCode);
-        return r;
+    public static Result error(ResultCode resultCode) {
+        Result result = new Result();
+        result.setResultCode(resultCode);
+        return result;
     }
 
     /**
@@ -66,11 +65,11 @@ public class R extends User implements Serializable {
      * @param data
      * @return
      */
-    public static R error(ResultCode resultCode, Object data) {
-        R r = new R();
-        r.setResultCode(resultCode);
-        r.setData(data);
-        return r;
+    public static Result error(ResultCode resultCode, Object data) {
+        Result result = new Result();
+        result.setResultCode(resultCode);
+        result.setData(data);
+        return result;
     }
 
     public void setResultCode(ResultCode code) {

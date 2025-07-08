@@ -25,3 +25,17 @@
 
 8.@Transactional：开启事务管理，确保方法内的数据库操作（如保存用户）要么全部成功，要么全部回滚。
 
+9.SecurityConfig配置类：
+整体流程
+用户注册/登录：
+调用/api/auth/register或/api/auth/login时，直接放行（permitAll()）。
+登录成功后，后端生成JWT令牌返回给客户端。
+后续请求：
+客户端在请求头中携带JWT（如Authorization: Bearer <token>）。
+jwtAuthenticationFilter拦截请求，验证JWT的有效性。
+若验证通过，允许访问资源；否则返回401未授权。
+
+10.拦截器与过滤器的区别
+   拦截器：Spring MVC 层面的控制，可获取Handler方法上下文
+   过滤器：Servlet 层面的控制，更底层但无法获取Spring上下文
+
