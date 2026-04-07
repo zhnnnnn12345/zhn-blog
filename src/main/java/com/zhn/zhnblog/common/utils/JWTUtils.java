@@ -24,9 +24,10 @@ public class JWTUtils {
     /**
      * 生成JWT Token
      */
-    public String createToken(Integer userId) {
+    public String createToken(Long userId,String role) {
         return Jwts.builder()
                 .claim("userId", userId)
+                .claim("role", role)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + 86400000)) // 24小时
                 .signWith(secretKey, SignatureAlgorithm.HS256)
@@ -42,6 +43,13 @@ public class JWTUtils {
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
+    }
+
+    /**
+     * 获取Token中的用户角色
+     */
+    public String getRoleFromToken(String token) {
+        return parseToken(token).get("role", String.class);
     }
 
     /**

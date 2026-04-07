@@ -30,4 +30,8 @@ public class Category {
     // 非数据库字段：关联的文章列表（需手动查询）
     @TableField(exist = false)
     private List<Article> articles;
+
+    // 非数据库字段，用于临时存储文章数量
+    @TableField(exist = false)
+    private Integer articleCount;
 }

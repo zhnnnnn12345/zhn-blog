@@ -3,7 +3,7 @@ package com.zhn.zhnblog.controller;
 import com.zhn.zhnblog.common.Result.Result;
 import com.zhn.zhnblog.dto.request.LoginRequestDTO;
 import com.zhn.zhnblog.dto.request.RegisterRequestDTO;
-import com.zhn.zhnblog.service.UserService;
+import com.zhn.zhnblog.service.AuthService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     @Autowired
-    private UserService userService;
+    private AuthService authService;
 
     /**
      * 登录
@@ -23,7 +23,7 @@ public class AuthController {
     @PostMapping("/login")
     public Result login(@RequestBody LoginRequestDTO loginRequestDto) {
         Result result = new Result();
-        userService.executeLogin(loginRequestDto, result);
+        authService.executeLogin(loginRequestDto, result);
         return result;
     }
 
@@ -35,14 +35,14 @@ public class AuthController {
     @PostMapping(path = "/register", produces = MediaType.APPLICATION_JSON_VALUE)
     public Result register(@RequestBody RegisterRequestDTO registerRequestDto) {
         Result result = new Result();
-        userService.executeRegister(registerRequestDto, result);
+        authService.executeRegister(registerRequestDto, result);
         return result;
     }
 
     @PostMapping("/logout")
     public Result logout(@RequestHeader("Authorization") String token) {
         Result result = new Result();
-        userService.executeLogout(token, result);
+        authService.executeLogout(token, result);
         return result;
     }
 

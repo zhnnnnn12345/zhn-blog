@@ -21,5 +21,9 @@ public class RegisterRequestDTO {
     @NotBlank(message = "邮箱不能为空")
     @Size(max = 50, message = "邮箱长度不能超过50")
     private String email;
+    @NotBlank(message = "电话号码不能为空")
+    @Size(min = 11, max = 11, message = "电话号码长度为11")
+    private String phone;
+
 
 }

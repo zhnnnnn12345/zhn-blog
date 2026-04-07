@@ -1,6 +1,7 @@
 package com.zhn.zhnblog.common.interceptor;
 
 import com.zhn.zhnblog.common.utils.JWTUtils;
+import com.zhn.zhnblog.common.utils.UserContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,17 +32,29 @@ public class JwtInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        // 验证Token
+        // 验证Token并获取用户信息
         try {
+            if (!jwtUtils.validateToken(token)) {
+                setResponseError(response, HttpServletResponse.SC_UNAUTHORIZED, "Token无效或已过期");
+                return false;
+            }
+
             Long userId = jwtUtils.getUserIdFromToken(token);
-            request.setAttribute("userId", userId);
+            String role = jwtUtils.getRoleFromToken(token);
+
+            // 存入UserContext（ThreadLocal）
+            UserContext.setCurrentUser(userId, role);
             return true;
-        } catch (IllegalArgumentException e) {
-            setResponseError(response, HttpServletResponse.SC_BAD_REQUEST, "无效的Token格式");
         } catch (Exception e) {
             setResponseError(response, HttpServletResponse.SC_FORBIDDEN, "认证失败：" + e.getMessage());
+            return false;
         }
-        return false;
+    }
+
+    @Override
+    public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
+        // 请求结束后清除ThreadLocal，防止内存泄漏
+        UserContext.clear();
     }
 
 
@@ -52,6 +65,9 @@ public class JwtInterceptor implements HandlerInterceptor {
             response.getWriter().write("{\"code\":" + status + ",\"message\":\"" + message + "\"}");
         } catch (Exception e) {
             // 日志记录错误处理
+            e.printStackTrace();
         }
     }
+
+
 }

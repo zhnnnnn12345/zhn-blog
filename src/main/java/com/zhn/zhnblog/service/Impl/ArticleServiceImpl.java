@@ -1,27 +1,20 @@
 package com.zhn.zhnblog.service.Impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
-import com.baomidou.mybatisplus.core.toolkit.StringUtils;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.zhn.zhnblog.common.Constant.ResultCode;
-import com.zhn.zhnblog.common.Result.Result;
-import com.zhn.zhnblog.entity.Article;
-import com.zhn.zhnblog.entity.Category;
-import com.zhn.zhnblog.entity.Tag;
-import com.zhn.zhnblog.entity.User;
+import com.zhn.zhnblog.common.exception.BusinessException;
+import com.zhn.zhnblog.entity.*;
 import com.zhn.zhnblog.entity.relation.PostCategory;
 import com.zhn.zhnblog.entity.relation.PostTag;
-import com.zhn.zhnblog.mapper.ArticleMapper;
-import com.zhn.zhnblog.mapper.CategoryMapper;
-import com.zhn.zhnblog.mapper.TagMapper;
+import com.zhn.zhnblog.mapper.*;
 import com.zhn.zhnblog.service.*;
-import com.zhn.zhnblog.vo.ArticleVo;
+import com.zhn.zhnblog.vo.ArticleVO;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -34,209 +27,352 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     @Autowired
     private PostCategoryService postCategoryService;
     @Autowired
-    private UserService userService;
+    private AuthService authService;
     @Autowired
     private CategoryMapper categoryMapper;
     @Autowired
     private TagMapper tagMapper;
-
+    @Autowired
+    private ArticleMapper articleMapper; // 用于自定义查询
+    @Autowired
+    private UserMapper userMapper;
 
     @Override
-    @Transactional
-    public Result saveArticle(Article article, List<Long> categoryIds, List<Long> tagIds) {
-        // 1. 参数校验
-        if (article == null || StringUtils.isBlank(article.getTitle())) {
-            throw new IllegalArgumentException("文章标题不能为空"); // 抛异常而非返回
-        }
-        if (StringUtils.isBlank(article.getContent())) {
-            throw new IllegalArgumentException("文章内容不能为空");
+    @Transactional(readOnly = true)
+    public Page<ArticleVO> listArticles(Page<Article> page, String keyword, Long categoryId, Long tagId) {
+        // 构建查询条件
+        LambdaQueryWrapper<Article> wrapper = new LambdaQueryWrapper<>();
+        if (StringUtils.hasText(keyword)) {
+            wrapper.and(w -> w.like(Article::getTitle, keyword)
+                    .or()
+                    .like(Article::getContent, keyword));
         }
 
-        // 2. 保存文章主体
-        int insertResult = baseMapper.insert(article);
-        if (insertResult <= 0) {
-            throw new RuntimeException("文章保存失败");
+        // 注意：多对多筛选不能直接通过主表字段完成，需要借助子查询或联表
+        // 使用 MyBatis-Plus 的嵌套查询或自定义 SQL
+        // 这里采用自定义方法，在 Mapper 中实现联表查询
+        Page<Article> articlePage = articleMapper.selectPageWithConditions(page, keyword, categoryId, tagId);
+        if (articlePage.getRecords().isEmpty()) {
+            return new Page<>(page.getCurrent(), page.getSize(), 0);
         }
-        System.out.println("保存后文章ID: " + article.getId()); // 如果为 null，说明回填失败
-        Long articleId = article.getId();
 
-        // 3. 处理分类关联
-        if (CollectionUtils.isNotEmpty(categoryIds)) {
-            List<PostCategory> categoryList = categoryIds.stream()
-                    .map(cid -> new PostCategory(articleId, cid))
-                    .collect(Collectors.toList());
-            // 直接调用，失败则抛异常
-            boolean success_c = postCategoryService.saveBatch(categoryList);
-            if (!success_c) {
-                throw new RuntimeException("分类关联保存不完整");
+        // 批量获取分类和标签信息
+        List<Long> articleIds = articlePage.getRecords().stream().map(Article::getId).collect(Collectors.toList());
+
+        // 查询文章的分类（多对多）
+        List<PostCategory> postCategories = postCategoryService.list(
+                new LambdaQueryWrapper<PostCategory>().in(PostCategory::getArticleId, articleIds)
+        );
+        Map<Long, List<Category>> articleCategoryMap = new HashMap<>();
+        if (!postCategories.isEmpty()) {
+            List<Long> categoryIds = postCategories.stream().map(PostCategory::getCategoryId).distinct().collect(Collectors.toList());
+            List<Category> categories = categoryMapper.selectBatchIds(categoryIds);
+            Map<Long, Category> categoryMap = categories.stream().collect(Collectors.toMap(Category::getId, c -> c));
+            for (PostCategory pc : postCategories) {
+                articleCategoryMap.computeIfAbsent(pc.getArticleId(), k -> new ArrayList<>())
+                        .add(categoryMap.get(pc.getCategoryId()));
             }
         }
 
-        // 4. 处理标签关联
-        if (CollectionUtils.isNotEmpty(tagIds)) {
-            List<PostTag> tagList = tagIds.stream()
-                    .map(tid -> new PostTag(articleId, tid))
-                    .collect(Collectors.toList());
-            // 直接调用，失败则抛异常
-            boolean success_t = postTagService.saveBatch(tagList);
-            if (!success_t) {
-                throw new RuntimeException("标签关联保存不完整");
+        // 查询文章的标签（多对多）
+        List<PostTag> postTags = postTagService.list(
+                new LambdaQueryWrapper<PostTag>().in(PostTag::getArticleId, articleIds)
+        );
+        Map<Long, List<Tag>> articleTagMap = new HashMap<>();
+        if (!postTags.isEmpty()) {
+            List<Long> tagIds = postTags.stream().map(PostTag::getTagId).distinct().collect(Collectors.toList());
+            List<Tag> tags = tagMapper.selectBatchIds(tagIds);
+            Map<Long, Tag> tagMap = tags.stream().collect(Collectors.toMap(Tag::getId, t -> t));
+            for (PostTag pt : postTags) {
+                articleTagMap.computeIfAbsent(pt.getArticleId(), k -> new ArrayList<>())
+                        .add(tagMap.get(pt.getTagId()));
             }
         }
 
-        // 5. 返回成功响应
-        ArticleVo savedArticle = getArticleDetail(articleId);
-        if (savedArticle == null) {
-            throw new RuntimeException("获取文章详情失败");
-        }
-        return Result.success(savedArticle);
+        // 转换为 VO
+        List<ArticleVO> voList = articlePage.getRecords().stream()
+                .map(article -> convertToArticleVo(article, articleCategoryMap.get(article.getId()), articleTagMap.get(article.getId())))
+                .collect(Collectors.toList());
+
+        Page<ArticleVO> voPage = new Page<>(articlePage.getCurrent(), articlePage.getSize(), articlePage.getTotal());
+        voPage.setRecords(voList);
+        return voPage;
     }
 
     @Override
-    @Transactional
-    public Result updateArticle(Long id, Article article, List<Long> categoryIds, List<Long> tagIds) {
+    @Transactional(rollbackFor = Exception.class)
+    public ArticleVO saveArticle(Article article, List<Long> categoryIds, List<Long> tagIds) {
         // 参数校验
+        if (article == null || !StringUtils.hasText(article.getTitle())) {
+            throw new BusinessException("文章标题不能为空");
+        }
+        if (!StringUtils.hasText(article.getContent())) {
+            throw new BusinessException("文章内容不能为空");
+        }
+
+        // 保存文章主体
+        int insert = baseMapper.insert(article);
+        if (insert <= 0) {
+            throw new BusinessException("文章保存失败");
+        }
+
+        // 保存分类关联
+        if (categoryIds != null && !categoryIds.isEmpty()) {
+            List<PostCategory> postCategories = categoryIds.stream()
+                    .map(cid -> new PostCategory(article.getId(), cid))
+                    .collect(Collectors.toList());
+            boolean success = postCategoryService.saveBatch(postCategories);
+            if (!success) {
+                throw new BusinessException("分类关联保存失败");
+            }
+        }
+
+        // 保存标签关联
+        if (tagIds != null && !tagIds.isEmpty()) {
+            List<PostTag> postTags = tagIds.stream()
+                    .map(tid -> new PostTag(article.getId(), tid))
+                    .collect(Collectors.toList());
+            boolean success = postTagService.saveBatch(postTags);
+            if (!success) {
+                throw new BusinessException("标签关联保存失败");
+            }
+        }
+
+        // 返回详情
+        return getArticleDetail(article.getId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ArticleVO updateArticle(Long id, Article article, List<Long> categoryIds, List<Long> tagIds) {
         if (id == null || article == null) {
-            throw new IllegalArgumentException("文章ID和内容不能为空");
+            throw new BusinessException("文章ID和内容不能为空");
         }
 
-        // 检查文章是否存在
-        Article existingArticle = baseMapper.selectById(id);
-        if (existingArticle == null) {
-            return Result.error(ResultCode.NOT_FOUND, "文章不存在");
+        // 检查是否存在
+        Article existing = baseMapper.selectById(id);
+        if (existing == null) {
+            throw new BusinessException("文章不存在");
         }
 
-        // 更新文章主体
+        // 更新主体（注意：只更新非空字段）
         article.setId(id);
-        int updateResult = baseMapper.updateById(article);
-        if (updateResult <= 0) {
-            return Result.error(ResultCode.INTERNAL_ERROR, "文章更新失败");
+        int updated = baseMapper.updateById(article);
+        if (updated <= 0) {
+            throw new BusinessException("文章更新失败");
         }
 
         // 删除原有关联
-        postCategoryService.remove(new QueryWrapper<PostCategory>().eq("post_id", id));
-        postTagService.remove(new QueryWrapper<PostTag>().eq("post_id", id));
+        postCategoryService.remove(new LambdaQueryWrapper<PostCategory>().eq(PostCategory::getArticleId, id));
+        postTagService.remove(new LambdaQueryWrapper<PostTag>().eq(PostTag::getArticleId, id));
 
         // 重新保存分类关联
-        if (CollectionUtils.isNotEmpty(categoryIds)) {
-            List<PostCategory> categoryList = categoryIds.stream()
+        if (categoryIds != null && !categoryIds.isEmpty()) {
+            List<PostCategory> postCategories = categoryIds.stream()
                     .map(cid -> new PostCategory(id, cid))
                     .collect(Collectors.toList());
-            postCategoryService.saveBatch(categoryList);
+            if (!postCategoryService.saveBatch(postCategories)) {
+                throw new BusinessException("分类关联保存失败");
+            }
         }
 
         // 重新保存标签关联
-        if (CollectionUtils.isNotEmpty(tagIds)) {
-            List<PostTag> postTagList = tagIds.stream()
+        if (tagIds != null && !tagIds.isEmpty()) {
+            List<PostTag> postTags = tagIds.stream()
                     .map(tid -> new PostTag(id, tid))
                     .collect(Collectors.toList());
-            postTagService.saveBatch(postTagList);
+            if (!postTagService.saveBatch(postTags)) {
+                throw new BusinessException("标签关联保存失败");
+            }
         }
 
-        return Result.success(getArticleDetail(id));
+        return getArticleDetail(id);
     }
 
+
     @Override
-    @Transactional
-    public ArticleVo getArticleDetail(Long id) {
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteArticle(Long id) {
+        // 检查是否存在
         Article article = baseMapper.selectById(id);
-        ArticleVo articleVo = new ArticleVo();
-        BeanUtils.copyProperties(article, articleVo);
+        if (article == null) {
+            throw new BusinessException("文章不存在");
+        }
 
-        return baseMapper.selectArticleVoById(id);
+        // 删除关联
+        postCategoryService.remove(new LambdaQueryWrapper<PostCategory>().eq(PostCategory::getArticleId, id));
+        postTagService.remove(new LambdaQueryWrapper<PostTag>().eq(PostTag::getArticleId, id));
+
+        // 删除文章
+        int deleted = baseMapper.deleteById(id);
+        if (deleted <= 0) {
+            throw new BusinessException("文章删除失败");
+        }
     }
 
     @Override
-    @Transactional
-    public Result deleteArticle(Long id) {
-
-        try {
-            // 先删除关联表
-            postCategoryService.remove(new QueryWrapper<PostCategory>().eq("post_id", id));
-            postTagService.remove(new QueryWrapper<PostTag>().eq("post_id", id));
-            // 再删除文章
-            baseMapper.deleteById(id);
-            return Result.success("删除成功");
-        }catch (Exception e) {
-            return Result.error(ResultCode.INTERNAL_ERROR, e.getMessage());
+    @Transactional(readOnly = true)
+    public ArticleVO getArticleDetail(Long id) {
+        // 使用自定义方法一次性获取详情（避免 N+1）
+        ArticleVO vo = articleMapper.selectArticleVoById(id);
+        if (vo == null) {
+            throw new BusinessException("文章不存在");
         }
+        return vo;
     }
-
 
     @Override
-    @Transactional
-    public Result listArticles(Page<Article> page, String keyword, Long categoryId) {
-        // 构建查询条件
-        QueryWrapper<Article> queryWrapper = new QueryWrapper<>();
-        // 添加关键词查询条件
-        if (StringUtils.isNotBlank(keyword)) {
-            queryWrapper.like("title", keyword).or().like("content", keyword);
-        }
-        // 添加分类查询条件
-        if (categoryId != null) {
-            queryWrapper.eq("category_id", categoryId);
-        }
-        // 分页查询
-        Page<Article> articlePage = baseMapper.selectPage(page, queryWrapper);
-        // 将查询结果转换为ArticleVo
-        List<ArticleVo> articleVoList = articlePage.getRecords().stream()
-               .map(this::convertToArticleVo)
-               .collect(Collectors.toList());
-
-        // 创建分页结果对象
-        Page<ArticleVo> articleVoPage = new Page<>(
-                articlePage.getCurrent(),
-                articlePage.getSize(),
-                articlePage.getTotal());
-        articleVoPage.setRecords(articleVoList);
-
-        // 返回分页结果
-        return Result.success(articleVoPage);
+    public Page<ArticleVO> listUserArticles(Long userId, Integer pagenum, Integer size) {
+        Page<Article> page = new Page<>(pagenum, size);
+        LambdaQueryWrapper<Article> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Article::getUserId, userId)
+                .orderByDesc(Article::getCreatedAt);
+        Page<Article> articlePage = baseMapper.selectPage(page, wrapper);
+        // 转换为 VO 并返回
+        return convertToVOPage(articlePage);
     }
 
-    private ArticleVo convertToArticleVo(Article article) {
-        ArticleVo articleVo = new ArticleVo();
-        // 处理创建时间
-        articleVo.setCreateTime(article.getCreatedAt());
-        // 处理摘要
-        articleVo.setSummary(generateSummary(article.getContent()));
-        // 复制基本属性
-        BeanUtils.copyProperties(article, articleVo);
-        // 填充作者信息
-        User author = userService.getById(article.getUserId());
+    private ArticleVO convertToArticleVo(Article article, List<Category> categories, List<Tag> tags) {
+        ArticleVO vo = new ArticleVO();
+        BeanUtils.copyProperties(article, vo);
+        vo.setCreateTime(article.getCreatedAt());
+
+        // 摘要生成
+        String content = article.getContent();
+        vo.setSummary(content != null && content.length() > 50 ? content.substring(0, 50) + "..." : content);
+
+        // 作者信息
+        User author = authService.getById(article.getUserId());
         if (author != null) {
-            articleVo.setAuthorName(author.getUsername());
-        }
-        // 处理多分类名称
-        List<Category> categories = categoryMapper.selectByArticleId(article.getId());
-        if (categories!= null &&!categories.isEmpty()) {
-            String categoryNames = categories.stream()
-                  .map(Category::getName)
-                  .collect(Collectors.joining(","));
-            articleVo.setCategoryNames(categoryNames);
-        } else {
-            articleVo.setCategoryNames("无分类");
+            vo.setUserName(author.getUsername());
         }
 
-        // 处理多标签名称
-        List<Tag> tags = tagMapper.selectByArticleId(article.getId());
+        // 分类名称拼接
+        if (categories != null && !categories.isEmpty()) {
+            String categoryNames = categories.stream().map(Category::getName).collect(Collectors.joining(","));
+            vo.setCategoryNames(categoryNames);
+        } else {
+            vo.setCategoryNames("无分类");
+        }
+
+        // 标签名称拼接
         if (tags != null && !tags.isEmpty()) {
-            String tagNames = tags.stream()
-                 .map(Tag::getName)
-                 .collect(Collectors.joining(","));
-        articleVo.setTagNames(tagNames);
+            String tagNames = tags.stream().map(Tag::getName).collect(Collectors.joining(","));
+            vo.setTagNames(tagNames);
         } else {
-            articleVo.setTagNames("无标签");
+            vo.setTagNames("无标签");
         }
 
-        // 返回转换后的ArticleVo
-        return articleVo;
+        return vo;
     }
 
-    // 生成摘要的方法（示例）
-    private String generateSummary(String content) {
-        // 简单实现：截取前20个字符作为摘要
-        if (content == null) return "";
-        return content.length() > 20 ? content.substring(0, 20) + "..." : content;
+    // ==================== 批量转换方法 ====================
+
+    private Page<ArticleVO> convertToVOPage(Page<Article> articlePage) {
+        List<Article> articles = articlePage.getRecords();
+        // 如果没有文章数据，直接返回空分页结果
+        if (articles.isEmpty()) {
+            Page<ArticleVO> emptyPage = new Page<>(articlePage.getCurrent(), articlePage.getSize());
+            emptyPage.setTotal(0);
+            emptyPage.setRecords(Collections.emptyList());
+            return emptyPage;
+        }
+
+        List<Long> articleIds = articles.stream()
+                .map(Article::getId)
+                .collect(Collectors.toList());
+
+        // 1. 批量查询分类关联
+        List<PostCategory> postCategories = postCategoryService.lambdaQuery()
+                .in(PostCategory::getArticleId, articleIds)
+                .list();
+        Map<Long, List<String>> categoryNamesMap = buildCategoryNamesMap(postCategories);
+
+        // 2. 批量查询标签关联
+        List<PostTag> postTags = postTagService.lambdaQuery()
+                .in(PostTag::getArticleId, articleIds)
+                .list();
+        Map<Long, List<String>> tagNamesMap = buildTagNamesMap(postTags);
+
+        // 3. 批量查询用户信息（使用 userMapper 直接查询）
+        List<Long> userIds = articles.stream()
+                .map(Article::getUserId)
+                .distinct()
+                .collect(Collectors.toList());
+        List<User> users = userMapper.selectBatchIds(userIds);
+        Map<Long, String> userNames = users.stream()
+                .collect(Collectors.toMap(User::getId, User::getUsername, (v1, v2) -> v1));
+
+        // 4. 转换为 ArticleVO
+        List<ArticleVO> voList = articles.stream()
+                .map(article -> {
+                    ArticleVO vo = new ArticleVO();
+                    BeanUtils.copyProperties(article, vo);
+                    vo.setCreateTime(article.getCreatedAt());
+                    vo.setUserName(userNames.get(article.getUserId()));
+
+                    List<String> categoryNames = categoryNamesMap.getOrDefault(article.getId(), Collections.emptyList());
+                    vo.setCategoryNames(String.join(",", categoryNames));
+
+                    List<String> tagNames = tagNamesMap.getOrDefault(article.getId(), Collections.emptyList());
+                    vo.setTagNames(String.join(",", tagNames));
+
+                    String content = article.getContent();
+                    if (StringUtils.hasText(content)) {
+                        String plainText = content.replaceAll("<[^>]*>", "");
+                        if (plainText.length() > 150) {
+                            vo.setSummary(plainText.substring(0, 150) + "...");
+                        } else {
+                            vo.setSummary(plainText);
+                        }
+                    } else {
+                        vo.setSummary("");
+                    }
+                    return vo;
+                })
+                .collect(Collectors.toList());
+
+        Page<ArticleVO> resultPage = new Page<>(articlePage.getCurrent(), articlePage.getSize());
+        resultPage.setTotal(articlePage.getTotal());
+        resultPage.setRecords(voList);
+        return resultPage;
+    }
+
+    private Map<Long, List<String>> buildCategoryNamesMap(List<PostCategory> postCategories) {
+        if (postCategories.isEmpty()) return Collections.emptyMap();
+        List<Long> categoryIds = postCategories.stream()
+                .map(PostCategory::getCategoryId)
+                .collect(Collectors.toList());
+        List<Category> categories = categoryMapper.selectBatchIds(categoryIds);
+        Map<Long, String> categoryIdToName = categories.stream()
+                .filter(c -> c != null && c.getName() != null)
+                .collect(Collectors.toMap(Category::getId, Category::getName, (v1, v2) -> v1));
+        Map<Long, List<String>> result = new HashMap<>();
+        for (PostCategory pc : postCategories) {
+            String name = categoryIdToName.get(pc.getCategoryId());
+            if (name != null) {
+                result.computeIfAbsent(pc.getArticleId(), k -> new ArrayList<>()).add(name);
+            }
+        }
+        return result;
+    }
+
+    private Map<Long, List<String>> buildTagNamesMap(List<PostTag> postTags) {
+        if (postTags.isEmpty()) return Collections.emptyMap();
+        List<Long> tagIds = postTags.stream()
+                .map(PostTag::getTagId)
+                .collect(Collectors.toList());
+        List<Tag> tags = tagMapper.selectBatchIds(tagIds);
+        Map<Long, String> tagIdToName = tags.stream()
+                .filter(t -> t != null && t.getName() != null)
+                .collect(Collectors.toMap(Tag::getId, Tag::getName, (v1, v2) -> v1));
+        Map<Long, List<String>> result = new HashMap<>();
+        for (PostTag pt : postTags) {
+            String name = tagIdToName.get(pt.getTagId());
+            if (name != null) {
+                result.computeIfAbsent(pt.getArticleId(), k -> new ArrayList<>()).add(name);
+            }
+        }
+        return result;
     }
 }

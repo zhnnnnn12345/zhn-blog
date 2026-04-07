@@ -1,6 +1,10 @@
 spring:
   application:
     name: zhnblog
+  servlet:
+    multipart:
+      max-file-size: 2MB          # 单个文件最大大小
+      max-request-size: 10MB
   datasource:
     url: jdbc:mysql://localhost:3306/blog?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     username: root
@@ -37,3 +41,12 @@ server:
 jwt:
   secret: XH5sQ2r8Lf7zJ9kPd4wEa6vNb3pT0i9u
   expiration: 86400000  # 24??
+
+# 自定义配置
+upload:
+  # 本地存储根目录（相对路径，末尾带 /）
+  # 生产环境可通过环境变量 UPLOAD_PATH 覆盖
+  # ${UPLOAD_PATH:./uploads/avatars/} 表示优先读取环境变量 UPLOAD_PATH，如果不存在则使用默认值 ./uploads/avatars/。
+  path: ${UPLOAD_PATH:./uploads/avatars/}
+  # 访问路径（URL 前缀，末尾带 /）
+  access-path: /avatars/

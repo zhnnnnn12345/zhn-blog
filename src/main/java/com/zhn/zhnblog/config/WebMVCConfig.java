@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
@@ -28,7 +29,20 @@ public class WebMVCConfig implements WebMvcConfigurer {
                         "/auth/logout",   // 登出接口
                         "/swagger-ui/**", // Swagger UI
                         "/v3/api-docs/**", // OpenAPI文档
-                        "/static/**"      // 静态资源
+                        "/static/**",      // 静态资源
+                        "/statistics/public",    // 公共接口
+                        "/avatars/**"   // 放行静态资源
                 );
+    }
+
+    // 配置静态资源映射（使图片可访问）
+    @Autowired
+    private UploadProperties uploadProperties;
+
+    @Override
+    public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        // 将访问路径 /avatars/** 映射到本地目录 file:/uploads/avatars/
+        registry.addResourceHandler(uploadProperties.getAccessPath() + "**")
+                .addResourceLocations("file:" + uploadProperties.getPath());
     }
 }

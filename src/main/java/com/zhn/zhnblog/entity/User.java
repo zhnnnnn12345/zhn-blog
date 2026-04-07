@@ -34,8 +34,14 @@ public class User {
     @TableField("email")
     private String email;
 
-    @TableField("authorname")
-    private String authorname;
+    @TableField("bio")
+    private String bio; // 个人简介
+
+    @TableField("phone")
+    private String phone; // 手机号（脱敏存储）
+
+    @TableField("last_login_time")
+    private LocalDateTime lastLoginTime; // 最后登录时间
 
     @TableField("role")
     private Role role = Role.ROLE_USER;
@@ -56,6 +62,6 @@ public class User {
     private List<UserSession> sessions;
 
     public enum Role {
-        ROLE_USER, ADMIN;
+        ROLE_USER, ROLE_ADMIN;
     }
 }
